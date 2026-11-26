@@ -1,15 +1,14 @@
 #!/bin/bash
 #SBATCH --job-name=filter_longtr
-#SBATCH --mem=32G
+#SBATCH --mem=10G
 #SBATCH --cpus-per-task=1
-#SBATCH --time=6:00:00
-#SBATCH --array=1-711%50
+#SBATCH --time=5:00:00
+#SBATCH --array=1-467%100
 #SBATCH --ntasks=1
 #SBATCH --partition=compute
 #SBATCH --account=rohlfslab
 #SBATCH --output=logs/filter_longtr_%A_%a.out
 #SBATCH --error=logs/filter_longtr_%A_%a.err
-# File created by Hannah Siegel
 
 module load miniconda3/20240410
 # source $(conda info --base)/etc/profile.d/conda.sh
@@ -21,7 +20,7 @@ module load parallel/20241222
 module load bcftools
 
 SCRATCH="/scratch/rohlfslab/abierly2"
-INDIR_MAIN="${SCRATCH}/LongTR_indel2"
+INDIR_MAIN="${SCRATCH}/LongTR"
 IN_DIR="${INDIR_MAIN}/merged_vcfs"
 FILTERED_DIR="${INDIR_MAIN}/filtered_vcfs"
 SORTED_DIR="${INDIR_MAIN}/sorted_vcfs"
@@ -33,7 +32,7 @@ mkdir -p "$SORTED_DIR"
 DP_MIN=10
 Q_MIN=0.90
 
-SAMPLE=$(sed -n "${SLURM_ARRAY_TASK_ID}p" /projects/rohlfslab/shared/hannah_alicia_shared_sampleIDs.txt)
+SAMPLE=$(sed -n "${SLURM_ARRAY_TASK_ID}p" /projects/rohlfslab/abierly2/Rohlfs_Lab/data/filtered_samples_min_dp_14.txt)
 echo "Processing sample: $SAMPLE"
 
 
@@ -47,9 +46,15 @@ if [[ -f "$SORTED_VCF" && -f "${SORTED_VCF}.tbi" ]]; then
 fi
 
 # Use -Oz to ensure BGZF output
-# filter VCF file
+# filter VCF file:
+# DP >= 10, Q >= 0.9, PQ >= 0.9
+# only autosomes
+# remove deletions
+
 bcftools view \
-    -i "FMT/DP>=${DP_MIN} && FMT/Q>=${Q_MIN}" \
+    -i "FMT/DP>=${DP_MIN} && FMT/Q>=${Q_MIN} && FMT/PQ>=${Q_MIN}" \
+    -r chr1,chr2,chr3,chr4,chr5,chr6,chr7,chr8,chr9,chr10,chr11,chr12,chr13,chr14,chr15,chr16,chr17,chr18,chr19,chr20,chr21,chr22 \
+    -e 'ALT="<DEL>"' \
     -Oz \
     -o "$FILTERED_VCF" \
     "${IN_DIR}/${SAMPLE}.merged.vcf.gz"
