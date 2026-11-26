@@ -1,0 +1,68 @@
+#!/bin/bash
+### This file was created in collaboration with Hannah Siegel
+### MODULES
+module load miniconda3
+module load bedtools
+module load bcftools
+SAMPLE=$1
+
+### DIRECTORIES
+VCF_DIR="/gpfs/scratch/rohlfslab/abierly2/LongTR_fgneg1_haplotagged/repeats"
+
+# out directory
+OUTDIR="/gpfs/scratch/rohlfslab/abierly2/merge_LongTR_fgneg1_haplotagged_conservative_10snpsneanorden"
+OUTDIR_TEMP="/gpfs/scratch/rohlfslab/abierly2/merge_LongTR_fgneg1_haplotagged_conservative_10snpsneanorden/tmp"
+mkdir -p $OUTDIR
+mkdir -p $OUTDIR_TEMP
+
+### FILE PATHS
+VCF="${VCF_DIR}/${SAMPLE}.r.vcf.gz"
+ARCHAIC_TRACTS="/scratch/rohlfslab/abierly2/hmmix_with_mask/archaic_segments/merged_archaic_segments_atleast10neanordensnps_posterior8cutoff.tsv"
+
+TR_BED="${OUTDIR_TEMP}/${SAMPLE}.TRs.bed"
+
+H1_ARCHAIC_SAMPLE_TRACTS="${OUTDIR_TEMP}/${SAMPLE}.hap1.archaic.bed"
+H2_ARCHAIC_SAMPLE_TRACTS="${OUTDIR_TEMP}/${SAMPLE}.hap2.archaic.bed"
+
+H1_INT="${OUTDIR_TEMP}/${SAMPLE}.hap1.overlaps.bed"
+H2_INT="${OUTDIR_TEMP}/${SAMPLE}.hap2.overlaps.bed"
+H2_INT_ARCHAIC="${OUTDIR_TEMP}/${SAMPLE}.hap2.overlaps.archaic.bed"
+NONINT_ARCHAIC="${OUTDIR_TEMP}/${SAMPLE}.nonoverlaps.archaic.bed"
+
+# filepath for final tsv table of merged data per sample
+FINAL="${OUTDIR}/${SAMPLE}.FINAL.tsv"
+
+# Split by haplotype (col 5)
+grep -w $SAMPLE $ARCHAIC_TRACTS | grep -w "hap1" | sort -k1,1V -k2,2n > "$H1_ARCHAIC_SAMPLE_TRACTS"
+grep -w $SAMPLE $ARCHAIC_TRACTS | grep -w "hap2" | sort -k1,1V -k2,2n > "$H2_ARCHAIC_SAMPLE_TRACTS"
+
+### 2. Convert TR VCF to BED file
+### KEEP ALL INFORMATION
+echo "Converting TR VCF → BED with all fields: $(date)"
+
+TEMP_TR="${OUTDIR_TEMP}/${SAMPLE}.TEMP_TR.bed"
+FIXED_TR="${OUTDIR_TEMP}/${SAMPLE}.FIXED_TR.bed"
+H1_TRS="${OUTDIR_TEMP}/${SAMPLE}.H1_TR.bed"
+H2_TRS="${OUTDIR_TEMP}/${SAMPLE}.H2_TR.bed"
+
+# query TR: chr, start, end, per hap
+bcftools query -f "%CHROM\t%START\t%REF\t[%GB\t%Q\t%PQ]" $VCF > $TEMP_TR
+awk 'BEGIN {OFS="\t"} {split($4, arr, "|"); print $1, $2, $2+length($3)+arr[0], length($3)+arr[0] "|" length($3)+arr[1]}' \
+    $TEMP_TR > $H1_TRS
+awk 'BEGIN {OFS="\t"} {split($4, arr, "|"); print $1, $2, $2+length($3)+arr[1]}' $TEMP_TR > $H2_TRS
+
+### 3. add flanking
+
+### 4. find intersections
+echo "Running bedtools intersect: $(date)"
+
+bedtools intersect -a  $H1_TRS -b "$H1_ARCHAIC_SAMPLE_TRACTS" -loj | \
+    awk '{print $1, $2, $3, $4, $NF!="."}' | awk -F'\t' '!seen[$1 FS $2 FS $3 FS $4]++' > "$H1_INT"
+bedtools intersect -a  $H2_TRS -b "$H2_ARCHAIC_SAMPLE_TRACTS" -loj | \
+    awk '{print $1, $2, $3, $NF!="."}' | awk -F'\t' '!seen[$1 FS $2 FS $3 FS $4]++' > "$H2_INT"
+bedtools intersect -v -a "$H1_ARCHAIC_SAMPLE_TRACTS" -b  $H1_TRS > "$NONINT_ARCHAIC"
+bedtools intersect -v -a "$H2_ARCHAIC_SAMPLE_TRACTS" -b  $H1_TRS >> "$NONINT_ARCHAIC"
+
+### 5. final merge of archaic information
+# includes chr, start, end, GT, and archaic status
+paste "$H1_INT" "$H2_INT" | awk 'BEGIN {OFS="\t"} {print $1, $2, $3, $4, $5 "|" $NF}' > "$FINAL"
