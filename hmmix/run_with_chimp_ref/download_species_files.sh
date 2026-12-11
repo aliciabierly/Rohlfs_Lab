@@ -33,7 +33,7 @@ wget "https://genomeark.s3.amazonaws.com/species/Pan_troglodytes/mPanTro3/assemb
     -O "${OUTDIR}/mPanTro3_v2.0.alias.txt"
 
 # sumatran orangutan
-wget "https://genomeark.s3.amazonaws.com/species/Pan_troglodytes/Pongo_abelii/mPonAbe1/assembly_curated/mPonAbe1.pri.cur.20231205.fasta.gz" \
+wget "https://genomeark.s3.amazonaws.com/species/Pongo_abelii/mPonAbe1/assembly_curated/mPonAbe1.pri.cur.20231205.fasta.gz" \
     -O "${OUTDIR}/mPonAbe1.pri.cur.20231205.fasta.gz"
 # no atlas
 
@@ -51,6 +51,8 @@ wget "https://genomeark.s3.amazonaws.com/species/Symphalangus_syndactylus/mSymSy
 for f in "${OUTDIR}"*.".gz"; do gunzip "$f"; done
 
 ### 3. index fasta files
-for f in "${OUTDIR}"*.".fasta"; do samtools index "$f"; done
+for f in "${OUTDIR}"*.".fasta"; do samtools faidx "$f"; done
 
 # mat and pat = materinal and paternal
+
+# need to fix the names of chr in fasta
