@@ -7,8 +7,8 @@
 #SBATCH --partition=compute
 #SBATCH --account=rohlfslab
 #SBATCH --array=1-663%100                # only 35 running at once
-#SBATCH --output=logs/hmmix_%A_%a.out
-#SBATCH --error=logs/hmmix_%A_%a.err   # Keep error files !
+#SBATCH --output=logs/%x_%A_%a.out
+#SBATCH --error=logs/%x_%A_%a.err   # Keep error files !
 
 # this file is the same as train_decode_hmmix.sh. BUT it includes 
 # ancestrial bcf files to allow us to see if these tracks are associated
@@ -23,12 +23,13 @@ module load bedtools
 module load parallel
 OUTDIR=$1
 # OUTDIR="/scratch/rohlfslab/abierly2/hmmix"
-GENOME_BED="${OUTDIR}/all_genome.bed"
-ADMIX_POP_DIR="/scratch/rohlfslab/abierly2/archaic_vcf"
+HMMIX_INFODIR="/scratch/rohlfslab/abierly2/hmmix_files"
+GENOME_BED="${HMMIX_INFODIR}/genome_masks/combined_mask.bed"
+ADMIX_POP_DIR="${HMMIX_INFODIR}/archaic_bcfs"
 
 # make outgroup file!
-SAMP_POP_FILE="${OUTDIR}/tmp/population.txt"
-OUTGROUP_SAMPLE_IDS="${OUTDIR}/tmp/outgroup_sample_ids.txt"
+SAMP_POP_FILE="${HMMIX_INFODIR}/sample_info/population.txt"
+OUTGROUP_SAMPLE_IDS="${HMMIX_INFODIR}/sample_info/outgroup_sample_ids.txt"
 
 if [[ ! -f "$OUTGROUP_SAMPLE_IDS" ]]; then
     awk '$2!="AFR" {print $1}' $SAMP_POP_FILE > $OUTGROUP_SAMPLE_IDS

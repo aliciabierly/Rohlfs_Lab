@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=index_file
+#SBATCH --job-name=snp_file
 #SBATCH --mem=5G
 #SBATCH --time=2:00:00
 #SBATCH --cpus-per-task=8
@@ -7,8 +7,8 @@
 #SBATCH --nodes=1
 #SBATCH --partition=compute
 #SBATCH --account=rohlfslab
-#SBATCH --output=logs/index_%A_%a.out
-#SBATCH --error=logs/index_%A_%a.err
+#SBATCH --output=logs/%x_%a.out
+#SBATCH --error=logs/%x_%a.err
 
 module load bcftools
 module load miniconda3
@@ -18,7 +18,7 @@ module load parallel
 SAMPLE_FILE="/projects/rohlfslab/abierly2/Rohlfs_Lab/data/filtered_samples_min_dp_14.txt"
 
 OUTDIR=$1
-OUTDIR_FINAL_SNP="/scratch/rohlfslab/abierly/hmmix_files/snp_files"
+OUTDIR_FINAL_SNP="/scratch/rohlfslab/abierly2/hmmix_files/snp_files"
 mkdir -p "${OUTDIR}/tmp"
 mkdir -p "$OUTDIR_FINAL_SNP"
 
@@ -88,15 +88,13 @@ parallel -j "${SLURM_CPUS_PER_TASK}" '
     FINAL_BCF="${OUTDIR}/chr{}.bcf"
 
     SNP1_INDEL_FILE="${OUTDIR}/tmp/chr{}_1.bcf.gz"
-    SNP2_INDEL_FILE="${OUTDIR}/tmp/chr{}_2.bcf.gz"
-    bcftools view -S "$SAMPLE_IDS" -r "chr{}" "$SNP_INDEL_FILE" -Ob --force-samples | \
+
+    bcftools view -v snps -S "$SAMPLE_IDS" -r "chr{}" "$SNP_INDEL_FILE" -Ob --force-samples | \
         bcftools +fill-tags --write-index -Ob -o $SNP1_INDEL_FILE -- -t AC,AF,AN,NS
 
     # calculate AF per population group for hmmix
-    bcftools +fill-tags $SNP1_INDEL_FILE -Ob -o $SNP2_INDEL_FILE -- -S $SAMP_POP_FILE -t AF
-
-    gunzip -c $SNP2_INDEL_FILE > $FINAL_BCF
-    bcftools index $FINAL_BCF
+    bcftools +fill-tags $SNP1_INDEL_FILE -Ob -o $FINAL_BCF -- -S $SAMP_POP_FILE -t AF
+    bcftools index -f $FINAL_BCF
     mv $FINAL_BCF "${FINAL_BCF}.csi" $OUTDIR_FINAL_SNP
 ' ::: {1..22}
 

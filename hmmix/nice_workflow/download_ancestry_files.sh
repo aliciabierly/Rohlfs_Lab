@@ -15,15 +15,15 @@ module load parallel
 
 OUTDIR="/scratch/rohlfslab/abierly2"
 OUTDIR_FINAL="${OUTDIR}/hmmix_files/archaic_bcfs"
+if [[ -f "${OUTDIR_FINAL}/archaic_merged_chr1.bcf" ]]; then
+   echo "Archaic files already processed, exiting"
+   exit 0
+fi
+
 # download archaic files and extract content
 #wget -P $OUTDIR "https://zenodo.org/records/14552025/files/archaic_vcf.tar.gz"
 tar -xzf "${OUTDIR}/archaic_vcf.tar.gz" -C "$OUTDIR"
 mkdir -p $OUTDIR_FINAL
-
-if [[ -f "${OUTDIR_FINAL}/chr1.bcf" ]]; then
-   echo "Archaic files already processed, exiting"
-   exit 0
-fi
 
 export OUTDIR_FINAL
 parallel -j "${SLURM_CPUS_PER_TASK}" '
